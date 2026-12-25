@@ -6,12 +6,15 @@ import { createHashRouter, RouterProvider } from "react-router-dom";
 import { i18n } from "./i18n/i18n";
 import { Root } from "./Root";
 import { routes } from "./routes";
+import sessionExpiredRoutes from "./session-expired/routes";
 
 import "./index.css";
 
 document.title = "Keycloak Administration Console";
 
 const router = createHashRouter([
+    // NOTE: Not children of <Root />, they must be accessible when the user is logged out.
+    ...sessionExpiredRoutes,
     {
         path: "/",
         element: <Root />,

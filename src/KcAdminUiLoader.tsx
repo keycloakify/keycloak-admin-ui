@@ -1,5 +1,6 @@
 import { Suspense, useMemo, type LazyExoticComponent, type ReactElement } from "react";
 import { assert, is, type Equals } from "tsafe/assert";
+import { patchFetchForOlderKeycloak } from "./patchFetchForOlderKeycloak";
 //import type { AccountEnvironment as Environment_target } from "@keycloak/keycloak-admin-ui";
 
 type Environment = {
@@ -9,6 +10,7 @@ type Environment = {
     resourceUrl: string;
     logo: string;
     logoUrl: string;
+    darkMode: boolean;
     adminBaseUrl: string;
     consoleBaseUrl: string;
     masterRealm: string;
@@ -18,12 +20,12 @@ type Environment = {
 //assert<Equals<Environment, Environment_target>>;
 
 export type KcContextLike = {
-    serverBaseUrl?: string;
-    adminBaseUrl?: string;
+    serverBaseUrl: string;
+    adminBaseUrl: string;
     authUrl: string;
     authServerUrl: string;
-    loginRealm?: string; // "master"
-    clientId?: string;
+    loginRealm: string;
+    clientId: string;
     resourceUrl: string;
     consoleBaseUrl: string;
     masterRealm: string;
@@ -35,10 +37,10 @@ export type KcContextLike = {
      * - If `darkMode === false`, the theme is NOT ALLOWED to render in dark mode under any circumstances.
      *   (Configured in the Admin Console.)
      * - If `darkMode === true`, dark mode is permitted.
-     * - If `darkMode === undefined` (older Keycloak versions), assume `true`
-     *   — meaning dark mode is allowed, since the restriction option didn’t exist yet.
      */
-    darkMode?: boolean;
+    darkMode: boolean;
+    /** Only defined since Keycloak 26.7 */
+    themeResources?: unknown;
 };
 
 let kcContext_global: KcContextLike | undefined = undefined;
@@ -125,15 +127,16 @@ function init(params: { kcContext: KcContextLike }) {
     kcContext_global = kcContext;
 
     const environment = {
-        serverBaseUrl: kcContext.serverBaseUrl ?? kcContext.authServerUrl,
-        adminBaseUrl: kcContext.adminBaseUrl ?? kcContext.authServerUrl,
+        serverBaseUrl: kcContext.serverBaseUrl,
+        adminBaseUrl: kcContext.adminBaseUrl,
         authUrl: kcContext.authUrl,
         authServerUrl: kcContext.authServerUrl,
-        realm: kcContext.loginRealm ?? "master",
-        clientId: kcContext.clientId ?? "security-admin-console",
+        realm: kcContext.loginRealm,
+        clientId: kcContext.clientId,
         resourceUrl: kcContext.resourceUrl,
         logo: "",
         logoUrl: "",
+        darkMode: kcContext.darkMode,
         consoleBaseUrl: kcContext.consoleBaseUrl,
         masterRealm: kcContext.masterRealm,
         resourceVersion: kcContext.resourceVersion
@@ -160,51 +163,9 @@ function init(params: { kcContext: KcContextLike }) {
         document.body.appendChild(script);
     }
 
-    const realFetch = window.fetch.bind(window);
-
-    window.fetch = (...args) => {
-        intercept: {
-            const [url, ...rest] = args;
-
-            const parsedUrl = (() => {
-                if (url instanceof URL) {
-                    return url;
-                }
-
-                if (typeof url === "string") {
-                    return new URL(url.startsWith("/") ? `${window.location.origin}${url}` : url);
-                }
-
-                return undefined;
-            })();
-
-            if (parsedUrl === undefined) {
-                break intercept;
-            }
-
-            patch_1: {
-                if (kcContext.serverBaseUrl !== undefined) {
-                    break patch_1;
-                }
-
-                const prefix = `/admin/realms/${environment.realm}/ui-ext/`;
-
-                if (!parsedUrl.pathname.startsWith(prefix)) {
-                    break patch_1;
-                }
-
-                const newPathname = parsedUrl.pathname
-                    .replace("ui-ext/", "")
-                    .replace("/authentication-management/", "/authentication/");
-
-                parsedUrl.pathname = newPathname;
-
-                return realFetch(parsedUrl.toString(), ...rest);
-            }
-        }
-
-        return realFetch(...args);
-    };
+    patchFetchForOlderKeycloak({
+        isKeycloak26_7OrNewer: kcContext.themeResources !== undefined
+    });
 
     inject_kc_context_properties_styles_if_any: {
         const { styles } = kcContext.properties;

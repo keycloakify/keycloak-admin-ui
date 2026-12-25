@@ -7,8 +7,8 @@ import { DPoP } from "oidc-spa/DPoP";
 
 const { shouldLoadApp } = oidcEarlyInit({
     BASE_URL: location.pathname,
-    sessionRestorationMethod: import.meta.env.DEV ? "full page redirect" : "auto",
     securityDefenses: {
+        // NOTE: <KcAdminUiLoader /> patches fetch to support older Keycloak versions, then freezes it.
         ...browserRuntimeFreeze({ excludes: ["fetch"] }),
         ...DPoP({ mode: "auto" })
     }

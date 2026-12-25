@@ -260,6 +260,9 @@ import code from "message-bundle";`,
             if (fileRelativePath === "App.tsx") {
                 modifiedSourceCode = [
                     'import { SessionExpirationWarningOverlay } from "../shared/SessionExpirationWarningOverlay";',
+                    'import { createPath } from "react-router-dom";',
+                    'import { i18n } from "./i18n/i18n";',
+                    'import { toSessionExpired } from "./session-expired/routes/SessionExpired";',
                     modifiedSourceCode
                 ].join("\n");
                 const before = modifiedSourceCode;
@@ -267,7 +270,17 @@ import code from "message-bundle";`,
                     `</Flex>
       </AppContexts>`,
                     `</Flex>
-        <SessionExpirationWarningOverlay warnUserSecondsBeforeAutoLogout={45} />
+        <SessionExpirationWarningOverlay
+          warnUserSecondsBeforeAutoLogout={45}
+          autoLogout_returnToUrl={() => {
+            const to = toSessionExpired({
+              returnToUrl: location.href,
+              language: i18n.language,
+            });
+
+            return new URL("#" + createPath(to), location.href).href;
+          }}
+        />
       </AppContexts>`
                 );
                 assert(modifiedSourceCode !== before);

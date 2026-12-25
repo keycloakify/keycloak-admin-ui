@@ -7,6 +7,8 @@ import { useMemo, useState } from "react";
 import { useAdminClient } from "../admin-client";
 import { useFetch } from "../../shared/keycloak-ui-shared";
 import { sortBy } from "lodash-es";
+import useIsFeatureEnabled, { Feature } from "./useIsFeatureEnabled";
+import { useRealm } from "../context/realm-context/RealmContext";
 
 type UseSortedResourceTypesProps = {
   clientId: string;
@@ -16,8 +18,13 @@ export default function useSortedResourceTypes({
   clientId,
 }: UseSortedResourceTypesProps) {
   const { adminClient } = useAdminClient();
+  const isFeatureEnabled = useIsFeatureEnabled();
+  const { realmRepresentation: realm } = useRealm();
   const [resourceServer, setResourceServer] =
     useState<ResourceServerRepresentation>();
+
+  const orgsEnabled =
+    isFeatureEnabled(Feature.Organizations) && realm.organizationsEnabled;
 
   useFetch(
     () =>
@@ -30,10 +37,13 @@ export default function useSortedResourceTypes({
 
   const resourceTypes = useMemo(() => {
     const allResourceTypes = resourceServer?.authorizationSchema?.resourceTypes;
+
     return allResourceTypes
-      ? sortBy(Object.values(allResourceTypes), "type")
+      ? sortBy(Object.values(allResourceTypes), "type").filter(
+          ({ type }) => type !== "Organizations" || orgsEnabled,
+        )
       : [];
-  }, [resourceServer]);
+  }, [resourceServer, orgsEnabled]);
 
   return resourceTypes;
 }

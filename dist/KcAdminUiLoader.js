@@ -1,6 +1,7 @@
 import { jsx as _jsx } from "react/jsx-runtime";
 import { Suspense, useMemo } from "react";
 import { assert, is } from "tsafe/assert";
+import { patchFetchForOlderKeycloak } from "./patchFetchForOlderKeycloak";
 let kcContext_global = undefined;
 export function createGetKcContext() {
     function getKcContext() {
@@ -39,7 +40,6 @@ export function KcAdminUiLoader(props) {
 }
 let previousRunParamsFingerprint = undefined;
 function init(params) {
-    var _a, _b, _c, _d;
     exit_condition: {
         const paramsFingerprint = JSON.stringify(params);
         if (previousRunParamsFingerprint === undefined) {
@@ -55,15 +55,16 @@ function init(params) {
     const { kcContext } = params;
     kcContext_global = kcContext;
     const environment = {
-        serverBaseUrl: (_a = kcContext.serverBaseUrl) !== null && _a !== void 0 ? _a : kcContext.authServerUrl,
-        adminBaseUrl: (_b = kcContext.adminBaseUrl) !== null && _b !== void 0 ? _b : kcContext.authServerUrl,
+        serverBaseUrl: kcContext.serverBaseUrl,
+        adminBaseUrl: kcContext.adminBaseUrl,
         authUrl: kcContext.authUrl,
         authServerUrl: kcContext.authServerUrl,
-        realm: (_c = kcContext.loginRealm) !== null && _c !== void 0 ? _c : "master",
-        clientId: (_d = kcContext.clientId) !== null && _d !== void 0 ? _d : "security-admin-console",
+        realm: kcContext.loginRealm,
+        clientId: kcContext.clientId,
         resourceUrl: kcContext.resourceUrl,
         logo: "",
         logoUrl: "",
+        darkMode: kcContext.darkMode,
         consoleBaseUrl: kcContext.consoleBaseUrl,
         masterRealm: kcContext.masterRealm,
         resourceVersion: kcContext.resourceVersion
@@ -84,39 +85,9 @@ function init(params) {
         script.textContent = JSON.stringify(environment, null, 1);
         document.body.appendChild(script);
     }
-    const realFetch = window.fetch.bind(window);
-    window.fetch = (...args) => {
-        intercept: {
-            const [url, ...rest] = args;
-            const parsedUrl = (() => {
-                if (url instanceof URL) {
-                    return url;
-                }
-                if (typeof url === "string") {
-                    return new URL(url.startsWith("/") ? `${window.location.origin}${url}` : url);
-                }
-                return undefined;
-            })();
-            if (parsedUrl === undefined) {
-                break intercept;
-            }
-            patch_1: {
-                if (kcContext.serverBaseUrl !== undefined) {
-                    break patch_1;
-                }
-                const prefix = `/admin/realms/${environment.realm}/ui-ext/`;
-                if (!parsedUrl.pathname.startsWith(prefix)) {
-                    break patch_1;
-                }
-                const newPathname = parsedUrl.pathname
-                    .replace("ui-ext/", "")
-                    .replace("/authentication-management/", "/authentication/");
-                parsedUrl.pathname = newPathname;
-                return realFetch(parsedUrl.toString(), ...rest);
-            }
-        }
-        return realFetch(...args);
-    };
+    patchFetchForOlderKeycloak({
+        isKeycloak26_7OrNewer: kcContext.themeResources !== undefined
+    });
     inject_kc_context_properties_styles_if_any: {
         const { styles } = kcContext.properties;
         if (!styles) {

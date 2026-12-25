@@ -1,11 +1,11 @@
 import { type ReactElement } from "react";
 export type KcContextLike = {
-    serverBaseUrl?: string;
-    adminBaseUrl?: string;
+    serverBaseUrl: string;
+    adminBaseUrl: string;
     authUrl: string;
     authServerUrl: string;
-    loginRealm?: string;
-    clientId?: string;
+    loginRealm: string;
+    clientId: string;
     resourceUrl: string;
     consoleBaseUrl: string;
     masterRealm: string;
@@ -17,10 +17,10 @@ export type KcContextLike = {
      * - If `darkMode === false`, the theme is NOT ALLOWED to render in dark mode under any circumstances.
      *   (Configured in the Admin Console.)
      * - If `darkMode === true`, dark mode is permitted.
-     * - If `darkMode === undefined` (older Keycloak versions), assume `true`
-     *   — meaning dark mode is allowed, since the restriction option didn’t exist yet.
      */
-    darkMode?: boolean;
+    darkMode: boolean;
+    /** Only defined since Keycloak 26.7 */
+    themeResources?: unknown;
 };
 export declare function createGetKcContext<KcContext extends KcContextLike>(): {
     getKcContext: () => {
